@@ -918,7 +918,7 @@ def cmd_check_public(w, a):
 # ---------------------------------------------------------------- migrate
 
 GITIGNORE_LINES = ["raw/*", "!raw/sessions/", "!raw/notes/", "!raw/assets/", ".candidates/", ".sources.local.json", ".fetch-log.jsonl",
-                   ".candidates.json", ".check-public/", ".migrate-removed-paths.txt", "scripts/__pycache__/"]
+                   ".candidates.json", ".check-public/", ".migrate-removed-paths.txt", "scripts/"]
 # Committed raw files are hashed, so git must never rewrite their line endings.
 GITATTRIBUTES_LINE = "raw/** -text"
 
@@ -1064,6 +1064,12 @@ def cmd_migrate(w, a):
         ga.write_text("\n".join(ga_lines + [GITATTRIBUTES_LINE]) + "\n", encoding="utf-8")
     removed = []
     for path in untracked:
+        r = git(w, "rm", "--cached", "--quiet", "--ignore-unmatch", path)
+        if r is not None and r.returncode == 0:
+            removed.append(path)
+    # The scripts are copied in by the skill, not versioned with the wiki: stop tracking any committed copies.
+    r = git(w, "ls-files", "--", "llm-wiki/scripts")
+    for path in (r.stdout.splitlines() if r is not None and r.returncode == 0 else []):
         r = git(w, "rm", "--cached", "--quiet", "--ignore-unmatch", path)
         if r is not None and r.returncode == 0:
             removed.append(path)

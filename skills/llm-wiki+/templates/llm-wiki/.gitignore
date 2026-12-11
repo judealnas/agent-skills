@@ -1,7 +1,7 @@
 .lint-report.json
 .obsidian/workspace*.json
 .obsidian/cache
-scripts/__pycache__/
+scripts/
 
 # llm-wiki+: raw sources are fetched, not committed (see sources.json)
 raw/*

@@ -76,6 +76,16 @@ class WikiTest(unittest.TestCase):
         self.git(root, "init", "-q", ".", cwd_create=True)
         return root
 
+    def install_scripts(self, root):
+        """What the skill does in a clone: scripts are gitignored, so a clone starts without them."""
+        self.assertFalse((root / "llm-wiki" / "scripts" / "wiki_fetch.py").exists(), "scripts reached the clone")
+        (root / "llm-wiki" / "scripts").mkdir(parents=True, exist_ok=True)
+        for f in SCRIPTS.glob("*.py"):
+            shutil.copy(f, root / "llm-wiki" / "scripts" / f.name)
+
+    def tracked_scripts(self, root=None):
+        return self.git(root or self.root, "ls-files", "llm-wiki/scripts").stdout.split()
+
     def git(self, root, *args, cwd_create=False, check=True):
         root.mkdir(parents=True, exist_ok=True)
         r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, env=ENV)
@@ -242,6 +252,7 @@ class FetchTests(WikiTest):
         fork = self.tmp / "fork"
         self.git(self.tmp, "clone", "-q", str(self.root), str(fork))
         self.assertFalse((fork / "llm-wiki" / "raw").exists(), "test needs a clone without raw/")
+        self.install_scripts(fork)
         r = self.run_script(fork, "wiki_fetch.py")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual((fork / "llm-wiki" / "raw" / "paper.pdf").read_bytes(), data)
@@ -351,6 +362,7 @@ class CommittedNoteTests(WikiTest):
         fork = self.tmp / "fork"
         self.git(self.tmp, "clone", "-q", str(self.root), str(fork))
         self.assertEqual((fork / "llm-wiki" / "raw" / "notes" / "2026-01-01-note.md").read_bytes(), note)
+        self.install_scripts(fork)
         self.assertEqual(self.run_script(fork, "wiki_fetch.py").returncode, 0)
         lint = json.loads(self.run_script(fork, "wiki_lint.py", str(fork), "--json").stdout)
         self.assertNotIn("ignored_committed", {f["check"] for f in lint["findings"]})
@@ -361,6 +373,39 @@ class CommittedNoteTests(WikiTest):
             {"id": "v1", "sha256": sha(b"x"), "locators": [{"repo": True}]}]}}})
         lint = json.loads(self.run_script(self.root, "wiki_lint.py", str(self.root), "--json").stdout)
         self.assertIn("ignored_committed", {f["check"] for f in lint["findings"]})
+
+
+
+class ScriptTrackingTests(WikiTest):
+    """The wiki's scripts are copied in by the skill and never committed."""
+
+    def test_template_gitignore_keeps_scripts_out(self):
+        self.git(self.root, "add", "-A")
+        self.assertEqual(self.tracked_scripts(), [])
+
+    def test_migrate_untracks_committed_scripts(self):
+        self.put(self.raw("paper.pdf"), pdf("P"))
+        self.source_page("paper", "paper.pdf")
+        (self.root / "llm-wiki" / ".gitignore").write_text(".obsidian/workspace*.json\n", encoding="utf-8")
+        (self.root / "llm-wiki" / "sources.json").unlink()
+        self.git(self.root, "add", "-A")
+        self.git(self.root, "commit", "-qm", "old llm-wiki with committed scripts")
+        self.assertIn("llm-wiki/scripts/wiki_lint.py", self.tracked_scripts())
+        out = json.loads(self.ws("--json", "migrate", "--apply").stdout)
+        self.assertEqual(self.tracked_scripts(), [])
+        self.assertIn("llm-wiki/scripts/wiki_lint.py", out["untracked_from_git"])
+        for f in SCRIPTS.glob("*.py"):
+            self.assertTrue((self.root / "llm-wiki" / "scripts" / f.name).is_file(), f"{f.name} deleted from disk")
+        self.git(self.root, "add", "-A")
+        self.assertEqual(self.tracked_scripts(), [], "scripts would be re-added by git add -A")
+        lint = json.loads(self.run_script(self.root, "wiki_lint.py", str(self.root), "--json").stdout)
+        self.assertNotIn("tracked_script", {f["check"] for f in lint["findings"]})
+
+    def test_lint_flags_tracked_script(self):
+        self.git(self.root, "add", "-f", "llm-wiki/scripts/wiki_fetch.py")
+        lint = json.loads(self.run_script(self.root, "wiki_lint.py", str(self.root), "--json").stdout)
+        hits = [f for f in lint["findings"] if f["check"] == "tracked_script"]
+        self.assertEqual(len(hits), 1)
 
 
 if __name__ == "__main__":

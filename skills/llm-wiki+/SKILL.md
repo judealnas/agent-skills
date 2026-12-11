@@ -30,13 +30,13 @@ You are the **orchestrator** for a project's LLM Wiki whose raw sources live out
     sources.json            committed manifest
     .sources.local.json     gitignored private aliases (see sources.local.example.json)
     .gitignore .gitattributes .obsidian/
-    scripts/wiki_lint.py  wiki_sources.py  wiki_fetch.py
+    scripts/wiki_lint.py  wiki_sources.py  wiki_fetch.py   gitignored copies of <skill>/scripts/
     raw/<id>.<ext>          fetched, gitignored
     raw/sessions/ raw/assets/   committed
     wiki/ index.md log.md sources/ entities/ concepts/ decisions/ answers/
 ```
 
-**The manifest script.** `S = python "<home>/scripts/wiki_sources.py" --root "<root>"`. Use `--json` before the subcommand when you need to parse output. If the `<home>` copy of a script is missing or older than `<skill>/scripts/`, refresh all three from `<skill>/scripts/` first. Never hand-edit `sources.json`; use `add`, `locate`, `approve`, `reject`, `push`.
+**The manifest script.** `S = python "<home>/scripts/wiki_sources.py" --root "<root>"`. Use `--json` before the subcommand when you need to parse output. `<home>/scripts/` is gitignored, so in a fresh clone it is empty: if a `<home>` copy is missing or differs from `<skill>/scripts/`, refresh all three from `<skill>/scripts/` first. Never commit them. Never hand-edit `sources.json`; use `add`, `locate`, `approve`, `reject`, `push`.
 
 ## 2. Routing config
 
@@ -67,7 +67,7 @@ Do this yourself. `path` is the repo root (default: `git rev-parse --show-toplev
 3. Ask what knowledge the wiki should hold; fill in the **Scope** paragraph of `<home>/AGENTS.md`.
 4. **Private locations (optional).** Ask once: *"Do you want a private copy of sources that can't be fetched publicly: a folder or rclone remote as a store, and/or your Zotero library as a source?"* For each yes, write `<home>/.sources.local.json` from `sources.local.example.json`, keeping only what they use. Personal Zotero: `{"library": "users/0", "data_dir": "<their Zotero data dir>"}` (on Windows usually `C:/Users/<user>/Zotero`; check it has `storage/`). A shared group library also needs `"library": "groups/<id>"` and `"api_key"`: tell them to paste the key into the file themselves; never ask for it in chat.
 5. **Auto memory.** Ask once whether to turn off Claude's auto memory for this repo (recommend keeping it for personal preferences). If off, merge `{"autoMemoryEnabled": false}` into `<root>/.claude/settings.local.json`.
-6. Tell the user: open `llm-wiki/` itself as the Obsidian vault; commit `llm-wiki/` with the code (raw sources stay out via its `.gitignore`); forks run `python llm-wiki/scripts/wiki_fetch.py` to get the sources.
+6. Tell the user: open `llm-wiki/` itself as the Obsidian vault; commit `llm-wiki/` with the code (raw sources and `scripts/` stay out via its `.gitignore`); a clone gets the scripts from the skill (or by copying them, see `AGENTS.md`), then runs `python llm-wiki/scripts/wiki_fetch.py` to get the sources.
 
 ### `capture [focus]`
 1. Review the session for durable knowledge: decisions (options, choice, why), non-obvious gotchas, how a subsystem works, investigation results. Narrow to `focus` if given. If nothing durable, say so and stop.
@@ -125,7 +125,7 @@ Converts an llm-wiki with committed raw files. Always plan first, apply only aft
 1. Refresh `<home>/scripts/` from `<skill>/scripts/`. Run `S --json migrate` to get the plan (proposed ids: sanitized file stems). The plan never targets a path another raw file already occupies (case-insensitive), and apply hashes everything before moving anything.
    Items with `"review": true` are text files at the `raw/` root: ask the user which are notes they wrote (those must stay committed) and which are saved web pages (fetched, need a `url` locator).
 2. **Better ids**: for each non-session file, look it up in Zotero when the MCP is available (by title or DOI from its source page) and prefer the citekey; otherwise propose `<firstauthor><year><firstword>` from the source page. Write the mapping (raw file name → id, or → `{"id": …, "committed": true}` for their own notes, which move to `raw/notes/`) to a temp JSON file, show the user the full rename table, and get a yes.
-3. Apply: `S --json migrate --apply --map <tmp.json>`. It renames files, rewrites wikilinks and `raw:` properties, writes manifest entries (hash, size, pages), adds `raw_version: v1` to source pages, appends `.gitignore`/`.gitattributes` rules, and runs `git rm --cached` on the external raw files (sessions stay committed).
+3. Apply: `S --json migrate --apply --map <tmp.json>`. It renames files, rewrites wikilinks and `raw:` properties, writes manifest entries (hash, size, pages), adds `raw_version: v1` to source pages, appends `.gitignore`/`.gitattributes` rules, and runs `git rm --cached` on the external raw files (sessions stay committed) and on any committed copies of `llm-wiki/scripts/` (the files stay on disk).
 4. **Locators**: dispatch `general-purpose` on the **`locate`** route for the `needs_locators` ids (in one dispatch):
    > Wiki root: `<root>`. For each manifest id in <list>, find locators so a fork can re-download the exact file. Read its source page in `llm-wiki/wiki/sources/` and the first two pages of `llm-wiki/raw/<file>`. Look for an arXiv id (with version), DOI, or canonical URL; if Zotero MCP tools are available, search for the item and use its identifiers, and add `{"zotero": "personal", "item": …, "attachment": …}` when its attachment is the same file. Record each with `python llm-wiki/scripts/wiki_sources.py locate <id> --locator '<json>' --title … --author … --year …`. Don't invent identifiers. Report per id: locators added, or "none found".
    Then offer `S check-public <id>` on a few of them, to confirm the public copies match the committed files before those files leave the repo.
@@ -140,9 +140,9 @@ Converts an llm-wiki with committed raw files. Always plan first, apply only aft
 
 ### `lint [--fix] [--deep]`
 1. Run `python "<home>/scripts/wiki_lint.py" "<root>" --json > "<home>/.lint-report.json"` yourself (refresh scripts first if stale). Exit 1 means error/warning findings exist; `info` findings (`not_fetched`, `private_only_source`, `unobtainable_source`) never fail it.
-2. Dispatch `wiki-linter` on the **`lint`** route with the report path and root, passing `--fix` through, and add: *"Manifest findings (`manifest_schema`, `manifest_privacy`, `manifest_unsafe`, `unmanifested_raw`, `tracked_raw`, `ignored_committed`, `candidate_version`, `pending_candidate`, `version_drift`, `uningested_source`) are not yours to fix: list them for the human. One extra mechanical fix is allowed with --fix: a source page missing `raw_version` when its manifest entry has exactly one version gets `raw_version: v1`."*
+2. Dispatch `wiki-linter` on the **`lint`** route with the report path and root, passing `--fix` through, and add: *"Manifest findings (`manifest_schema`, `manifest_privacy`, `manifest_unsafe`, `unmanifested_raw`, `tracked_raw`, `tracked_script`, `ignored_committed`, `candidate_version`, `pending_candidate`, `version_drift`, `uningested_source`) are not yours to fix: list them for the human. One extra mechanical fix is allowed with --fix: a source page missing `raw_version` when its manifest entry has exactly one version gets `raw_version: v1`."*
 3. If `--deep`, or the linter listed "needs deep review" pages, or there are `version_drift` findings, dispatch `wiki-linter` on **`lint_deep`**: `Mode: deep. Check these pages for contradictions and stale claims: <list>`.
-4. For manifest findings, tell the user the fix: `tracked_raw` → `git rm --cached <file>`; `unmanifested_raw` → `ingest` or `S add`; `candidate_version`/`pending_candidate` → `fetch` flow step 3; `manifest_privacy` → replace the text with an alias or neutral wording; `ignored_committed` → move the file to `raw/notes/` and update its manifest `file`; `manifest_unsafe` → the manifest has a path or locator that escapes the wiki: the scripts refuse to run until a human fixes it (treat a fork's manifest like untrusted input).
+4. For manifest findings, tell the user the fix: `tracked_raw`/`tracked_script` → `git rm --cached <file>`; `unmanifested_raw` → `ingest` or `S add`; `candidate_version`/`pending_candidate` → `fetch` flow step 3; `manifest_privacy` → replace the text with an alias or neutral wording; `ignored_committed` → move the file to `raw/notes/` and update its manifest `file`; `manifest_unsafe` → the manifest has a path or locator that escapes the wiki: the scripts refuse to run until a human fixes it (treat a fork's manifest like untrusted input).
 5. Relay a combined summary; delete `.lint-report.json`.
 
 ### `models [op=model ...]`

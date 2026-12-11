@@ -302,6 +302,9 @@ def lint(root):
                 pass
         for line in tracked_raw(root, home):
             add("tracked_raw", root / line, "raw source is committed; git rm --cached it (sources.json fetches it)")
+        for line in git_ls(root, home / "scripts"):
+            add("tracked_script", root / line, "wiki scripts are copied in by the skill, not committed; "
+                                               "git rm --cached it (llm-wiki/.gitignore lists scripts/)")
 
     return findings
 
@@ -376,17 +379,19 @@ def ignored_committed(root, raw, manifest):
     return out
 
 
-def tracked_raw(root, home):
-    """Raw files committed to git that should be fetched instead (everything outside sessions/, notes/, assets/)."""
+def git_ls(root, path):
+    """Files under <path> that git tracks, relative to root ([] when git or a repo is unavailable)."""
     try:
-        r = subprocess.run(["git", "-C", str(root), "ls-files", "--", str(home / "raw")],
-                           capture_output=True, text=True)
+        r = subprocess.run(["git", "-C", str(root), "ls-files", "--", str(path)], capture_output=True, text=True)
     except FileNotFoundError:
         return []
-    if r.returncode:
-        return []
+    return [] if r.returncode else [l for l in r.stdout.splitlines() if l]
+
+
+def tracked_raw(root, home):
+    """Raw files committed to git that should be fetched instead (everything outside sessions/, notes/, assets/)."""
     out = []
-    for line in r.stdout.splitlines():
+    for line in git_ls(root, home / "raw"):
         rel = Path(line).relative_to((home / "raw").relative_to(root)) if line else None
         if rel and rel.parts[0] not in COMMITTED_DIRS + ("assets",):
             out.append(line)

@@ -4,6 +4,8 @@
 
 **Raw sources are not committed.** PDFs and other external inputs are listed in `llm-wiki/sources.json`, which records each file's hash and where to get it again. In a fresh clone or fork, run `python llm-wiki/scripts/wiki_fetch.py` to download them. The wiki pages themselves are committed and are fully usable without the raw files: you only need a raw file to re-ingest it, check a citation against the original, or run a deep lint.
 
+**The scripts are not committed either.** `llm-wiki/scripts/` is gitignored: the `llm-wiki-plus` skill copies its scripts there and refreshes them. In a fresh clone the folder is empty. In Claude Code, any `/llm-wiki-plus` operation fills it; otherwise copy the `scripts/*.py` files of the llm-wiki-plus skill into `llm-wiki/scripts/` before following the workflows below. They are standard-library Python with no dependencies.
+
 All paths below are relative to the **repo root**.
 
 ## Scope
@@ -21,7 +23,7 @@ llm-wiki/
   wiki-models.json     operation → model routing
   sources.json         source manifest: id → file, versions (sha256), locators. Committed.
   .sources.local.json  gitignored: your private aliases (stores, Zotero libraries, folders)
-  scripts/
+  scripts/             gitignored copies of the skill's scripts
     wiki_lint.py       deterministic checker (stdlib Python)
     wiki_sources.py    manifest tool: status, fetch, add, locate, approve, reject, push, migrate
     wiki_fetch.py      fetch missing raw files (= wiki_sources.py fetch)
@@ -157,7 +159,7 @@ When a session produces durable knowledge (a decision and its rationale, a non-o
 
 ### Lint
 1. Run the deterministic checker from the repo root: `python llm-wiki/scripts/wiki_lint.py . --json`. Exit code 1 means findings exist, not that the run failed.
-   It checks: broken wikilinks, orphan pages, index drift, frontmatter, duplicate stems, Obsidian-illegal filenames, raw files never ingested, and `code:` paths that no longer exist (`stale_code_ref`). With a manifest it also checks: manifest schema, privacy and path safety, raw files missing from the manifest, committed raw files (`tracked_raw`), committed entries git would ignore (`ignored_committed`), unverified local files and staged candidates, and `version_drift` between a page's `raw_version` and the local file. Links to raw files that are listed in the manifest but not fetched are fine (`not_fetched` is info only).
+   It checks: broken wikilinks, orphan pages, index drift, frontmatter, duplicate stems, Obsidian-illegal filenames, raw files never ingested, and `code:` paths that no longer exist (`stale_code_ref`). With a manifest it also checks: manifest schema, privacy and path safety, raw files missing from the manifest, committed raw files (`tracked_raw`) or scripts (`tracked_script`), committed entries git would ignore (`ignored_committed`), unverified local files and staged candidates, and `version_drift` between a page's `raw_version` and the local file. Links to raw files that are listed in the manifest but not fetched are fine (`not_fetched` is info only).
 2. Fix the mechanical findings: index entries, frontmatter fields, and unambiguous link typos.
 3. Report anything that needs judgment: stale code references (the code moved or the knowledge is obsolete?), contradictions, and pages that should merge or split.
 4. Append a lint entry to `llm-wiki/wiki/log.md`.
