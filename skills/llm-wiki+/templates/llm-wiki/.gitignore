@@ -1,0 +1,16 @@
+.lint-report.json
+.obsidian/workspace*.json
+.obsidian/cache
+scripts/__pycache__/
+
+# llm-wiki+: raw sources are fetched, not committed (see sources.json)
+raw/*
+!raw/sessions/
+!raw/notes/
+!raw/assets/
+.sources.local.json
+.fetch-log.jsonl
+.candidates.json
+.candidates/
+.check-public/
+.migrate-removed-paths.txt

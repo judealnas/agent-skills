@@ -1,0 +1,9 @@
+{
+  "ingest":    { "model": "opus",   "effort": "high"   },
+  "capture":   { "model": "sonnet", "effort": "medium" },
+  "query":     { "model": "sonnet", "effort": "medium" },
+  "lint":      { "model": "haiku",  "effort": "low"    },
+  "lint_deep": { "model": "sonnet", "effort": "medium" },
+  "locate":    { "model": "sonnet", "effort": "low"    },
+  "verify":    { "model": "sonnet", "effort": "medium" }
+}

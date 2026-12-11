@@ -1,0 +1,40 @@
+{
+  "search": "path:wiki",
+  "colorGroups": [
+    {
+      "query": "tag:#wiki/source",
+      "color": {
+        "a": 1,
+        "rgb": 5025616
+      }
+    },
+    {
+      "query": "tag:#wiki/entity",
+      "color": {
+        "a": 1,
+        "rgb": 14701138
+      }
+    },
+    {
+      "query": "tag:#wiki/concept",
+      "color": {
+        "a": 1,
+        "rgb": 2201331
+      }
+    },
+    {
+      "query": "tag:#wiki/decision",
+      "color": {
+        "a": 1,
+        "rgb": 16761095
+      }
+    },
+    {
+      "query": "tag:#wiki/answer",
+      "color": {
+        "a": 1,
+        "rgb": 10233776
+      }
+    }
+  ]
+}
